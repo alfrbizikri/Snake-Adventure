@@ -11,7 +11,8 @@ from collections import deque
 import pygame
 
 from core.config import (
-    CAT_BOSS_IMAGE_PATH, CELL_SIZE, HEADER_HEIGHT, HEIGHT, LEVEL_THEMES, WIDTH,
+    CAT_BOSS_IMAGE_PATH, CAT_PAW_IMAGE_PATH, CELL_SIZE, HEADER_HEIGHT, HEIGHT,
+    LEVEL_THEMES, WIDTH,
 )
 from logika_ular import GRID_HEIGHT, GRID_WIDTH
 from vektor import Vektor2
@@ -47,13 +48,14 @@ def cell_center(pos):
     )
 
 
-def _load_cat_boss_sprite(image_path, size=CELL_SIZE + 8):
-    """Memuat sprite kucing Final Boss dan menghapus latar putih di tepi."""
+def _load_transparent_sprite(image_path, size=None, crop=False):
+    """Memuat sprite dan menghapus latar putih di tepi dengan flood-fill."""
     if not os.path.exists(image_path):
         return None
     try:
-        raw = pygame.image.load(image_path).convert_alpha()
-        sprite = pygame.transform.scale(raw, (size, size))
+        sprite = pygame.image.load(image_path).convert_alpha()
+        if size is not None:
+            sprite = pygame.transform.scale(sprite, size)
         width, height = sprite.get_size()
         visited = set()
         queue = deque()
@@ -76,14 +78,31 @@ def _load_cat_boss_sprite(image_path, size=CELL_SIZE + 8):
                     queue.extend(((px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)))
         finally:
             sprite.unlock()
+        if crop:
+            bounds = sprite.get_bounding_rect()
+            if bounds.width > 0 and bounds.height > 0:
+                sprite = sprite.subsurface(bounds).copy()
         return sprite
     except pygame.error:
         return None
 
 
+def _load_cat_paw_sprite(image_path, target_width=4 * CELL_SIZE - 4):
+    """Memuat sprite tangan kucing untuk Danger Zone dan menskalakannya."""
+    sprite = _load_transparent_sprite(image_path, crop=True)
+    if sprite is None:
+        return None
+    w, h = sprite.get_size()
+    target_height = max(1, int(h * (target_width / max(1, w))))
+    return pygame.transform.scale(sprite, (target_width, target_height))
+
+
 class GameRenderer:
     def __init__(self):
-        self.cat_sprite = _load_cat_boss_sprite(CAT_BOSS_IMAGE_PATH)
+        self.cat_sprite = _load_transparent_sprite(
+            CAT_BOSS_IMAGE_PATH, size=(CELL_SIZE + 8, CELL_SIZE + 8)
+        )
+        self.cat_paw_sprite = _load_cat_paw_sprite(CAT_PAW_IMAGE_PATH)
         self._arena_cache = {}
 
     # --- arena -------------------------------------------------------
@@ -139,8 +158,13 @@ class GameRenderer:
             for cx in range(x, x + w):
                 for cy in range(y, y + h):
                     self._cell_overlay(surf, Vektor2(cx, cy), color, 55, True)
+        # Area Danger Zone tetap ditandai kotak merah agar batas hitbox jelas.
         for pos in boss.current_zone_cells():
-            self._cell_overlay(surf, pos, BOSS_DANGER, 165, True)
+            self._cell_overlay(surf, pos, BOSS_DANGER, 130, True)
+
+        # Animasi tangan kucing turun dari atas ke area Danger Zone.
+        if boss.phase in ("zone_falling", "zone_active") and self.cat_paw_sprite is not None:
+            self._draw_cat_paw(surf, boss, now)
 
         cx, cy = cell_center(boss.cat_position)
         bob = int(math.sin(now * 0.012) * 1.5)
@@ -153,6 +177,33 @@ class GameRenderer:
         pygame.draw.ellipse(surf, BOSS_CREAM, face)
         pygame.draw.circle(surf, (30, 41, 59), (cx - 4, cy - 3 + bob), 2)
         pygame.draw.circle(surf, (30, 41, 59), (cx + 4, cy - 3 + bob), 2)
+
+    def _draw_cat_paw(self, surf, boss, now):
+        if boss.phase == "zone_falling":
+            progress = min(1.0, max(0.0, (now - boss.last_step_at) / max(1, boss.ZONE_DROP_STEP_MS)))
+            smooth_y = boss.zone_y + progress
+            if smooth_y > boss.zone_target_y:
+                smooth_y = float(boss.zone_target_y)
+        else:
+            smooth_y = float(boss.zone_y)
+
+        zone_center_x = boss.zone_x * CELL_SIZE + (boss.ZONE_WIDTH * CELL_SIZE) // 2
+        bottom_y = HEADER_HEIGHT + round((smooth_y + boss.ZONE_HEIGHT) * CELL_SIZE)
+        paw_rect = self.cat_paw_sprite.get_rect(midbottom=(zone_center_x, bottom_y))
+
+        arena_rect = pygame.Rect(0, HEADER_HEIGHT, WIDTH, HEIGHT - HEADER_HEIGHT)
+        prev_clip = surf.get_clip()
+        surf.set_clip(arena_rect)
+        if paw_rect.top > HEADER_HEIGHT:
+            arm_slice = self.cat_paw_sprite.subsurface(
+                pygame.Rect(0, 0, self.cat_paw_sprite.get_width(), 2)
+            )
+            stretched = pygame.transform.scale(
+                arm_slice, (paw_rect.width, paw_rect.top - HEADER_HEIGHT)
+            )
+            surf.blit(stretched, (paw_rect.left, HEADER_HEIGHT))
+        surf.blit(self.cat_paw_sprite, paw_rect)
+        surf.set_clip(prev_clip)
 
     def draw_fruit(self, surf, session):
         fruit = session.fruit

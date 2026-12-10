@@ -9,6 +9,7 @@ ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 HIGH_SCORE_PATH = os.path.join(BASE_DIR, "high_score.txt")
 SETTINGS_PATH = os.path.join(BASE_DIR, "settings.json")
 CAT_BOSS_IMAGE_PATH = os.path.join(ASSETS_DIR, "images", "cat_boss.png")
+CAT_PAW_IMAGE_PATH = os.path.join(ASSETS_DIR, "images", "cat_paw.png")
 
 # Ukuran logis permainan. Seluruh game digambar ke surface ini lalu diskalakan
 # ke jendela, sehingga grid dan collision tidak bergantung pada resolusi layar.
