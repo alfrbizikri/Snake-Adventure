@@ -2,7 +2,7 @@
 
 File dicari otomatis di:
   assets/audio/music/<nama>.(ogg|wav|mp3)
-  assets/audio/sfx/<nama>.(ogg|wav)
+  assets/audio/sfx/<nama>.(ogg|wav|mp3)
 Volume mengikuti Settings.
 """
 
@@ -13,7 +13,7 @@ import pygame
 from core.config import ASSETS_DIR
 
 MUSIC_EXT = (".ogg", ".wav", ".mp3")
-SFX_EXT = (".ogg", ".wav")
+SFX_EXT = (".ogg", ".wav", ".mp3")
 
 
 class AudioManager:

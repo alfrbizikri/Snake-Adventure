@@ -19,7 +19,7 @@ class OpeningScene(Scene):
         super().on_enter(app)
         self.t = 0.0
         self.high_score = load_high_score(HIGH_SCORE_PATH)
-        app.audio.play_music("menu")
+        app.audio.play_music("gameplay")
 
     def update(self, dt_ms):
         self.t += dt_ms

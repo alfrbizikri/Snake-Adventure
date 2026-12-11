@@ -36,6 +36,8 @@ class GameplayScene(Scene):
     def restart(self):
         self.session.reset()
         self.end_timer = None
+        if self.app is not None:
+            self.app.audio.play_music("gameplay")
 
     # --- input -----------------------------------------------------------
     def handle_event(self, event):
@@ -77,6 +79,8 @@ class GameplayScene(Scene):
                 self.app.push(ResultScene(self, won=s.game_won))
             return
         s.update(dt_ms)
+        if s.game_over or s.game_won:
+            self.app.audio.stop_music()
         for name, _data in s.events:
             sfx = SFX_FOR_EVENT.get(name)
             if sfx:

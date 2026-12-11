@@ -21,7 +21,7 @@ class MenuScene(Scene):
             ],
             center_x=WIDTH // 2, top=235, width=330, height=50, gap=18,
         )
-        app.audio.play_music("menu")
+        app.audio.play_music("gameplay")
 
     def handle_event(self, event):
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
